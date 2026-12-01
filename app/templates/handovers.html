@@ -11,7 +11,9 @@
   <label>收方皮重磅单号 <input name="receiver_tare_ticket" required></label>
   <button type="submit">补录</button>
 </form>
-<p class="hint">补录引用的磅单必须已存在；试算期间可随时补录，确认候选时会按当时全部交接单重新复核。</p>
+<p class="hint">补录引用的磅单必须已存在；试算期间可随时补录，确认候选时会按当时全部交接单重新复核。
+两端净重相等且非负的交接单可标为已结算；已结算的交接单会显示结算时的两端净重，
+后续改动磅单或换票都不能让这两端净重偏离结算值（否则本次写入整批退回）。</p>
 
 {% if handovers %}
 <h3>全部交接单（{{ handovers|length }} 笔）</h3>
@@ -19,12 +21,13 @@
   <thead>
     <tr>
       <th>交接号</th><th>发方毛重</th><th>发方皮重</th><th>收方毛重</th><th>收方皮重</th>
-      <th>发方净重 (kg)</th><th>收方净重 (kg)</th><th>差额 (kg)</th><th>操作</th>
+      <th>发方净重 (kg)</th><th>收方净重 (kg)</th><th>差额 (kg)</th><th>结算</th><th>操作</th>
     </tr>
   </thead>
   <tbody>
     {% for h in handovers %}
     {% set n = nets[h.handover_no] %}
+    {% set settled = h.basis_sender_net is not none %}
     <tr class="{% if n.diff != 0 %}diff{% endif %}">
       <td>{{ h.handover_no }}</td>
       <td>{{ h.sender_gross_ticket }}</td>
@@ -35,10 +38,27 @@
       <td>{{ n.receiver_net }}</td>
       <td>{{ '%+d' % n.diff }}</td>
       <td>
-        <form method="post" action="{{ url_for('main.delete_handover', handover_no=h.handover_no) }}"
-              onsubmit="return confirm('确定删除交接单 {{ h.handover_no }} 吗？');">
-          <button type="submit" class="link-danger">删除</button>
-        </form>
+        {% if settled %}
+          <span class="badge ok">已结算</span>
+          <span class="hint">结算时发方 {{ h.basis_sender_net }} / 收方 {{ h.basis_receiver_net }} kg</span>
+        {% elif n.diff == 0 and n.sender_net >= 0 %}
+          <form method="post"
+                action="{{ url_for('main.settle_handover', handover_no=h.handover_no) }}">
+            <button type="submit">标为已结算</button>
+          </form>
+        {% else %}
+          <span class="hint">两端净重不相等或为负，不可结算</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if settled %}
+          <span class="hint">已结算交接不能删除</span>
+        {% else %}
+          <form method="post" action="{{ url_for('main.delete_handover', handover_no=h.handover_no) }}"
+                onsubmit="return confirm('确定删除交接单 {{ h.handover_no }} 吗？');">
+            <button type="submit" class="link-danger">删除</button>
+          </form>
+        {% endif %}
       </td>
     </tr>
     {% endfor %}

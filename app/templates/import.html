@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h2>导入 CSV</h2>
-<p class="hint">重复导入按单号/交接号覆盖更新。文件需为 UTF-8 编码，表头支持中英文（见下）。</p>
+<p class="hint">重复导入按单号/交接号覆盖更新。文件需为 UTF-8 编码，表头支持中英文（见下）。
+覆盖导入会先整体写入再核查：若本次改动涉及已结算交接、且会让其两端净重偏离结算值，
+则整次导入退回（磅单与交接单照旧），并列出冲突的交接号。同批毛重与皮重的变化可按净重抵消。</p>
 
 <div class="panels">
   <section class="panel">
@@ -30,6 +32,7 @@
 
 <section class="panel danger">
   <h3>演示辅助</h3>
+  <p>已结算的交接单不可删除；只要仍有已结算交接，就不能清空全部数据。</p>
   <form method="post" action="{{ url_for('main.reset') }}"
         onsubmit="return confirm('确定清空全部磅单、交接单与更正记录吗？');">
     <button type="submit" class="link-danger">清空全部数据</button>

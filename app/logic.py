@@ -13,6 +13,10 @@ k 由 t 在该交接单中的角色决定（同一磅单可被多处引用，系
   2. 不引用该磅单的交接单（k == 0）原本就没有差额；
   3. delta != 0（无操作不算更正），改后磅单重量 >= 0；
   4. 改后每笔交接单两端净重相等且均不为负。
+
+已结算交接另有约束（settlement_conflicts）：此后任何改动（覆盖导入磅单、
+覆盖导入交接单换票、确认更正）都不得让该交接的两端净重偏离结算时记录的值；
+核查只针对本次改动涉及的已结算交接。
 """
 
 TICKET_FIELDS = (
@@ -131,6 +135,49 @@ def find_candidates(tickets, handovers):
             'affected_handovers': affected,
         })
     return candidates
+
+
+def settlement_conflicts(tickets, handovers, settlements, handover_nos=None):
+    """核查已结算交接的两端净重是否仍等于结算时的值。
+
+    只核查已结算的交接；handover_nos 给出本次改动涉及的交接号集合
+    （None 表示核查全部已结算交接），因此无关的已结算交接不会被误报。
+
+    tickets:    改动生效后的 {磅单号: 重量}
+    handovers:  改动生效后的交接单列表
+    settlements: {交接号: {'sender_net': 整数, 'receiver_net': 整数, ...}}
+    返回冲突列表，每项含 handover_no、当前两端净重与结算基准。
+    """
+    targets = set(settlements) if handover_nos is None else (
+        set(handover_nos) & set(settlements))
+    conflicts = []
+    for h in handovers:
+        no = h['handover_no']
+        if no not in targets:
+            continue
+        sender, receiver = handover_nets(tickets, h)
+        basis = settlements[no]
+        if sender != basis['sender_net'] or receiver != basis['receiver_net']:
+            conflicts.append({
+                'handover_no': no,
+                'sender_net': sender,
+                'receiver_net': receiver,
+                'basis_sender_net': basis['sender_net'],
+                'basis_receiver_net': basis['receiver_net'],
+            })
+    return conflicts
+
+
+def conflict_message(conflicts):
+    """把冲突列表整理成一句可展示的说明，列出全部交接号。"""
+    parts = []
+    for c in conflicts:
+        parts.append(
+            f"{c['handover_no']}（当前发方 {c['sender_net']} / 收方 "
+            f"{c['receiver_net']} 公斤，结算时发方 {c['basis_sender_net']} / "
+            f"收方 {c['basis_receiver_net']} 公斤）")
+    return ('改动会使已结算交接的两端净重偏离结算值：'
+            + '；'.join(parts))
 
 
 def validate_correction(tickets, handovers, ticket_no, new_weight):

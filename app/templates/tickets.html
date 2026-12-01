@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
 <h2>磅单</h2>
+<p class="hint">标有「已结算交接引用」的磅单被已结算交接引用：重新导入时，须让这些交接
+两端净重各自仍等于结算时的值，否则本次导入整批退回、磅单保持原值。</p>
 {% if rows %}
 <table>
   <thead>
-    <tr><th>单号</th><th>当前重量 (kg)</th><th>被交接单引用次数</th></tr>
+    <tr><th>单号</th><th>当前重量 (kg)</th><th>被交接单引用次数</th><th>结算状态</th></tr>
   </thead>
   <tbody>
     {% for r in rows %}
@@ -12,6 +14,9 @@
       <td>{{ r.ticket_no }}</td>
       <td>{{ r.weight_kg }}</td>
       <td>{{ r.ref_count }}</td>
+      <td>{% if r.ticket_no in settled_tickets %}
+        <span class="badge ok">已结算交接引用</span>
+      {% else %}<span class="hint">—</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
